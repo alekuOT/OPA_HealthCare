@@ -1,0 +1,51 @@
+{
+    "users": {
+        "dr_rossi": {
+            "id": "dr_rossi",
+            "nome": "Mario Rossi",
+            "role": "medico",
+            "specializzazioni": ["cardiologo"],
+            "assigned_patients": ["P001", "P002", "P003"],
+            "reparto": "cardiologia"
+        },
+        "dr_bianchi": {
+            "id": "dr_bianchi",
+            "nome": "Laura Bianchi",
+            "role": "medico",
+            "specializzazioni": ["psichiatra"],
+            "assigned_patients": ["P004", "P005"],
+            "reparto": "psichiatria"
+        },
+        "inf_verdi": {
+            "id": "inf_verdi",
+            "nome": "Giuseppe Verdi",
+            "role": "infermiere",
+            "specializzazioni": [],
+            "assigned_patients": [],
+            "reparto": "cardiologia"
+        },
+        "amm_neri": {
+            "id": "amm_neri",
+            "nome": "Anna Neri",
+            "role": "amministrativo",
+            "specializzazioni": [],
+            "assigned_patients": [],
+            "reparto": "accettazione"
+        },
+        "paziente_001": {
+            "id": "paziente_001",
+            "nome": "Franco Gialli",
+            "role": "paziente",
+            "patient_id": "P001",
+            "specializzazioni": [],
+            "assigned_patients": []
+        },
+        "admin_sistema": {
+            "id": "admin_sistema",
+            "nome": "Sistema Admin",
+            "role": "admin",
+            "specializzazioni": [],
+            "assigned_patients": []
+        }
+    }
+}

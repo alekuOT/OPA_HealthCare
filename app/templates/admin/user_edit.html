@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block title %}Modifica {{ utente.nome }} - Healthcare System{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Modifica Utente</h1>
+            <p class="text-gray-600">{{ utente.id }} - {{ utente.nome }}</p>
+        </div>
+        <a href="{{ url_for('web.dettaglio_utente', user_id=utente.id) }}"
+           class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </a>
+    </div>
+
+    <!-- Form -->
+    <form method="POST" class="bg-white rounded-lg shadow p-6 space-y-6">
+        <!-- Sezione Informazioni -->
+        <div>
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Informazioni</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        ID Utente
+                    </label>
+                    <input type="text" value="{{ utente.id }}" readonly disabled
+                           class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500">
+                    <p class="mt-1 text-xs text-gray-500">L'ID non può essere modificato</p>
+                </div>
+
+                <div>
+                    <label for="nome" class="block text-sm font-medium text-gray-700 mb-2">
+                        Nome Completo <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" name="nome" id="nome" required
+                           value="{{ utente.nome }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- Sezione Ruolo -->
+        <div>
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Ruolo e Reparto</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="role" class="block text-sm font-medium text-gray-700 mb-2">
+                        Ruolo <span class="text-red-500">*</span>
+                    </label>
+                    <select name="role" id="role" required
+                            onchange="toggleRepartoRequired(); toggleSpecializations(); toggleShiftSection();"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                        {% for r in roles %}
+                        <option value="{{ r }}" {% if utente.role == r %}selected{% endif %}>
+                            {{ r|capitalize }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="reparto" class="block text-sm font-medium text-gray-700 mb-2">
+                        Reparto <span id="reparto-required" class="text-red-500 {% if utente.role not in ['medico', 'infermiere'] %}hidden{% endif %}">*</span>
+                    </label>
+                    <select name="reparto" id="reparto"
+                            {% if utente.role in ['medico', 'infermiere'] %}required{% endif %}
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                        <option value="">Nessun reparto</option>
+                        {% for rep in reparti %}
+                        <option value="{{ rep }}" {% if utente.reparto == rep %}selected{% endif %}>
+                            {{ rep|capitalize }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sezione Turno (medico/infermiere) -->
+        <div id="shift-section" class="{% if utente.role not in ['medico', 'infermiere'] %}hidden{% endif %}">
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Turno</h3>
+            <p class="text-sm text-gray-500 mb-4">
+                Imposta la fascia oraria del turno. Se l'orario di fine è minore/uguale all'inizio, il turno viene trattato come notturno.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label for="shift_start_time" class="block text-sm font-medium text-gray-700 mb-2">
+                        Inizio turno <span class="text-red-500">*</span>
+                    </label>
+                    <input type="time"
+                           name="shift_start_time"
+                           id="shift_start_time"
+                           value="{{ current_shift_start or '' }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                </div>
+                <div>
+                    <label for="shift_end_time" class="block text-sm font-medium text-gray-700 mb-2">
+                        Fine turno <span class="text-red-500">*</span>
+                    </label>
+                    <input type="time"
+                           name="shift_end_time"
+                           id="shift_end_time"
+                           value="{{ current_shift_end or '' }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                </div>
+                <div class="flex items-end">
+                    <label class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition w-full">
+                        <input type="checkbox" name="shift_active" id="shift_active"
+                               {% if current_shift_active is not defined or current_shift_active %}checked{% endif %}
+                               class="h-4 w-4 text-healthcare-600 border-gray-300 rounded focus:ring-healthcare-500">
+                        <span class="ml-2 text-sm text-gray-700">Turno attivo</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sezione Specializzazioni (solo per medici) -->
+        <div id="specializations-section" class="{% if utente.role != 'medico' %}hidden{% endif %}">
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Specializzazioni</h3>
+            <p class="text-sm text-gray-500 mb-4">Seleziona le specializzazioni del medico</p>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {% for spec in specializations %}
+                <label class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition">
+                    <input type="checkbox" name="specializations" value="{{ spec }}"
+                           {% if spec in utente.specializzazioni %}checked{% endif %}
+                           class="h-4 w-4 text-healthcare-600 border-gray-300 rounded focus:ring-healthcare-500">
+                    <span class="ml-2 text-sm text-gray-700">{{ spec|capitalize }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Sezione Pazienti Assegnati (solo per medici) -->
+        <div id="assigned-patients-section" class="{% if utente.role != 'medico' %}hidden{% endif %}">
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Pazienti Assegnati</h3>
+            <p class="text-sm text-gray-500 mb-4">
+                Seleziona i pazienti assegnati al medico. Le assegnazioni verranno sincronizzate interamente al salvataggio.
+            </p>
+            <select name="assigned_patients"
+                    id="assigned_patients"
+                    multiple
+                    size="8"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                {% for p in patients %}
+                <option value="{{ p.id }}"
+                        {% if utente.assigned_patients and p.id in utente.assigned_patients %}selected{% endif %}>
+                    {{ p.id }} - {{ p.cognome }} {{ p.nome }} ({{ p.reparto }})
+                </option>
+                {% endfor %}
+            </select>
+            <p class="mt-2 text-xs text-gray-500">
+                Usa Cmd/Ctrl + click per selezione multipla.
+            </p>
+        </div>
+
+        <!-- Sezione Stato -->
+        <div>
+            <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b">Stato Account</h3>
+            <label class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition">
+                <input type="checkbox" name="active" id="active"
+                       {% if utente.active %}checked{% endif %}
+                       class="h-5 w-5 text-healthcare-600 border-gray-300 rounded focus:ring-healthcare-500">
+                <div class="ml-3">
+                    <span class="text-sm font-medium text-gray-900">Account Attivo</span>
+                    <p class="text-xs text-gray-500">Se disattivato, l'utente non potrà accedere al sistema</p>
+                </div>
+            </label>
+        </div>
+
+        <!-- Password Notice -->
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div class="flex">
+                <svg class="w-5 h-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <div class="ml-3">
+                    <p class="text-sm text-yellow-800">
+                        Per modificare la password, usa la funzione
+                        <a href="{{ url_for('web.reset_password_utente', user_id=utente.id) }}"
+                           class="font-medium underline hover:text-yellow-900">Reset Password</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex justify-end space-x-3 pt-4 border-t">
+            <a href="{{ url_for('web.dettaglio_utente', user_id=utente.id) }}"
+               class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition">
+                Annulla
+            </a>
+            <button type="submit"
+                    class="px-4 py-2 bg-healthcare-600 text-white rounded-lg hover:bg-healthcare-700 transition">
+                Salva Modifiche
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+function toggleRepartoRequired() {
+    const role = document.getElementById('role').value;
+    const repartoField = document.getElementById('reparto');
+    const repartoRequired = document.getElementById('reparto-required');
+
+    if (role === 'medico' || role === 'infermiere') {
+        repartoField.required = true;
+        repartoRequired.classList.remove('hidden');
+    } else {
+        repartoField.required = false;
+        repartoRequired.classList.add('hidden');
+    }
+}
+
+function toggleSpecializations() {
+    const role = document.getElementById('role').value;
+    const specSection = document.getElementById('specializations-section');
+    const assignedPatientsSection = document.getElementById('assigned-patients-section');
+
+    if (role === 'medico') {
+        specSection.classList.remove('hidden');
+        assignedPatientsSection.classList.remove('hidden');
+    } else {
+        specSection.classList.add('hidden');
+        assignedPatientsSection.classList.add('hidden');
+    }
+}
+
+function toggleShiftSection() {
+    const role = document.getElementById('role').value;
+    const shiftSection = document.getElementById('shift-section');
+    const shiftStart = document.getElementById('shift_start_time');
+    const shiftEnd = document.getElementById('shift_end_time');
+
+    if (role === 'medico' || role === 'infermiere') {
+        shiftSection.classList.remove('hidden');
+        shiftStart.required = true;
+        shiftEnd.required = true;
+    } else {
+        shiftSection.classList.add('hidden');
+        shiftStart.required = false;
+        shiftEnd.required = false;
+    }
+}
+
+toggleShiftSection();
+</script>
+{% endblock %}

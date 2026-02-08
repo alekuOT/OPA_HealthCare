@@ -1,0 +1,39 @@
+<div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+        <svg class="w-5 h-5 mr-2 text-healthcare-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        Cartella Clinica
+    </h2>
+
+    <div class="space-y-4">
+        <!-- Diagnosi -->
+        <div class="bg-gray-50 rounded-lg p-4">
+            <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wider mb-2">Diagnosi</h3>
+            <p class="text-gray-800">{{ cartella.diagnosi if cartella.diagnosi else 'Non disponibile' }}</p>
+        </div>
+
+        <!-- Terapia -->
+        <div class="bg-blue-50 rounded-lg p-4">
+            <h3 class="text-sm font-semibold text-blue-600 uppercase tracking-wider mb-2">Terapia</h3>
+            <p class="text-gray-800">{{ cartella.terapia if cartella.terapia else 'Non disponibile' }}</p>
+        </div>
+
+        <!-- Note -->
+        <div class="bg-yellow-50 rounded-lg p-4">
+            <h3 class="text-sm font-semibold text-yellow-600 uppercase tracking-wider mb-2">Note</h3>
+            <p class="text-gray-800">{{ cartella.note if cartella.note else 'Nessuna nota' }}</p>
+        </div>
+
+        <!-- Timestamps -->
+        <div class="flex justify-between text-sm text-gray-500 pt-4 border-t border-gray-200">
+            <span>
+                Creato: {{ cartella.created_at.strftime('%d/%m/%Y %H:%M') if cartella.created_at else 'N/A' }}
+            </span>
+            <span>
+                Aggiornato: {{ cartella.updated_at.strftime('%d/%m/%Y %H:%M') if cartella.updated_at else 'N/A' }}
+            </span>
+        </div>
+    </div>
+</div>

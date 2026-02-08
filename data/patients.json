@@ -1,0 +1,44 @@
+{
+    "patients": [
+        {
+            "id": "P001",
+            "nome": "Franco",
+            "cognome": "Gialli",
+            "codice_fiscale": "GLLFNC80A01H501Z",
+            "reparto": "cardiologia",
+            "medico_curante": "dr_rossi"
+        },
+        {
+            "id": "P002",
+            "nome": "Maria",
+            "cognome": "Blu",
+            "codice_fiscale": "BLUMRA75B41H501X",
+            "reparto": "cardiologia",
+            "medico_curante": "dr_rossi"
+        },
+        {
+            "id": "P003",
+            "nome": "Luca",
+            "cognome": "Arancio",
+            "codice_fiscale": "RNCLCU90C01H501Y",
+            "reparto": "cardiologia",
+            "medico_curante": "dr_rossi"
+        },
+        {
+            "id": "P004",
+            "nome": "Sara",
+            "cognome": "Viola",
+            "codice_fiscale": "VLISRA85D41H501W",
+            "reparto": "psichiatria",
+            "medico_curante": "dr_bianchi"
+        },
+        {
+            "id": "P005",
+            "nome": "Marco",
+            "cognome": "Verde",
+            "codice_fiscale": "VRDMRC82E01H501V",
+            "reparto": "psichiatria",
+            "medico_curante": "dr_bianchi"
+        }
+    ]
+}

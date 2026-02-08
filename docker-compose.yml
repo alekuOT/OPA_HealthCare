@@ -1,0 +1,404 @@
+# ============================================
+# Docker Compose - Healthcare Authorization System
+# Enterprise Stack con HA, PostgreSQL, Redis, MinIO
+# ============================================
+# BEST PRACTICES SICUREZZA:
+# - Password richiesta per tutti i DB
+# - Porte interne non esposte
+# - User con privilegi minimi
+# - Credenziali in .env (non committato)
+# ============================================
+
+services:
+  # ============================================
+  # DATABASE - PostgreSQL (sicuro)
+  # ============================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: healthcare-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-healthcare}
+      POSTGRES_USER: ${POSTGRES_USER:-healthcare_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      # Variabili per script init-users.sh
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-healthcare_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD required}
+      POSTGRES_BACKUP_USER: ${POSTGRES_BACKUP_USER:-healthcare_backup}
+      POSTGRES_BACKUP_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./db/init-users.sh:/docker-entrypoint-initdb.d/02-init-users.sh:ro
+      - ./db/config/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    command:
+      - "postgres"
+      - "-c"
+      - "hba_file=/etc/postgresql/pg_hba.conf"
+    # NOTA: Porta NON esposta all'esterno per sicurezza
+    # Accesso solo dalla rete Docker interna
+    # Per debug temporaneo decommentare:
+    # ports:
+    #   - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-healthcare_admin} -d ${POSTGRES_DB:-healthcare}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # CACHE - Redis (con password)
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: healthcare-redis
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+    volumes:
+      - redis_data:/data
+    # NOTA: Porta NON esposta all'esterno per sicurezza
+    # ports:
+    #   - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # BUNDLE STORAGE - MinIO (S3-compatible)
+  # ============================================
+  minio:
+    image: minio/minio:latest
+    container_name: healthcare-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required}
+    volumes:
+      - minio_data:/data
+    # Console MinIO accessibile per gestione bundle
+    ports:
+      - "9001:9001"
+    # NOTA: API MinIO (9000) solo interno
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # BUNDLE GENERATOR
+  # ============================================
+  bundle-generator:
+    build: ./bundle-generator
+    container_name: healthcare-bundle-generator
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-healthcare}
+      # Usa utente applicativo (non admin)
+      POSTGRES_USER: ${POSTGRES_APP_USER:-healthcare_app}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD required}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required}
+      BUNDLE_BUCKET: opa-bundles
+      BUNDLE_PATH: healthcare/bundle.tar.gz
+      BUNDLE_INTERVAL: ${BUNDLE_INTERVAL:-60}
+      POLICIES_DIR: /policies
+    volumes:
+      - ./policies:/policies:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # EXTERNAL DATA SERVICE
+  # ============================================
+  external-data:
+    build: ./external-data
+    container_name: healthcare-external-data
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-healthcare}
+      # Usa utente applicativo (non admin)
+      POSTGRES_USER: ${POSTGRES_APP_USER:-healthcare_app}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD required}
+    # Porta solo per health check interno
+    # ports:
+    #   - "5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # OPA INSTANCE 1
+  # ============================================
+  opa-1:
+    image: openpolicyagent/opa:latest
+    container_name: healthcare-opa-1
+    command:
+      - "run"
+      - "--server"
+      - "--addr=0.0.0.0:8181"
+      - "--config-file=/config/opa-config.yaml"
+      - "--log-level=info"
+      - "--log-format=json"
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required}
+      AWS_REGION: us-east-1
+    volumes:
+      - ./opa/opa-config.yaml:/config/opa-config.yaml:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      bundle-generator:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # OPA INSTANCE 2 (HA)
+  # ============================================
+  opa-2:
+    image: openpolicyagent/opa:latest
+    container_name: healthcare-opa-2
+    command:
+      - "run"
+      - "--server"
+      - "--addr=0.0.0.0:8181"
+      - "--config-file=/config/opa-config.yaml"
+      - "--log-level=info"
+      - "--log-format=json"
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?MINIO_ROOT_USER required}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required}
+      AWS_REGION: us-east-1
+    volumes:
+      - ./opa/opa-config.yaml:/config/opa-config.yaml:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      bundle-generator:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # NGINX LOAD BALANCER
+  # ============================================
+  nginx:
+    image: nginx:alpine
+    container_name: healthcare-nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+      - "8181:8181"
+    depends_on:
+      - opa-1
+      - opa-2
+      - backend
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # BACKEND FLASK
+  # ============================================
+  backend:
+    build: ./app
+    container_name: healthcare-backend
+    environment:
+      OPA_URL: http://nginx:8181
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-healthcare}
+      # Usa utente applicativo (non admin)
+      POSTGRES_USER: ${POSTGRES_APP_USER:-healthcare_app}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD required}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      CACHE_TTL: ${CACHE_TTL:-300}
+      FLASK_ENV: ${FLASK_ENV:-development}
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:?FLASK_SECRET_KEY required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      opa-1:
+        condition: service_healthy
+      external-data:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # AUDIT WORKER - Flush periodico audit buffer
+  # ============================================
+  audit-worker:
+    build: ./app
+    container_name: healthcare-audit-worker
+    command: python audit_worker.py
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-healthcare}
+      POSTGRES_USER: ${POSTGRES_APP_USER:-healthcare_app}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD required}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+      # Configurazione worker
+      AUDIT_FLUSH_INTERVAL: ${AUDIT_FLUSH_INTERVAL:-30}
+      AUDIT_BATCH_SIZE: ${AUDIT_BATCH_SIZE:-100}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # PROMETHEUS - Metrics Collection
+  # ============================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: healthcare-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+  # ============================================
+  # GRAFANA - Metrics Visualization
+  # ============================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: healthcare-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - healthcare-network
+
+# ============================================
+# VOLUMES
+# ============================================
+volumes:
+  postgres_data:
+    name: healthcare-postgres-data
+  redis_data:
+    name: healthcare-redis-data
+  prometheus_data:
+    name: healthcare-prometheus-data
+  grafana_data:
+    name: healthcare-grafana-data
+  minio_data:
+    name: healthcare-minio-data
+  backend_uploads:
+    name: healthcare-backend-uploads
+
+# ============================================
+# NETWORKS
+# ============================================
+networks:
+  healthcare-network:
+    name: healthcare-network
+    driver: bridge

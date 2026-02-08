@@ -1,0 +1,29 @@
+# ============================================
+# OPA Configuration for Healthcare Authorization System
+# ============================================
+
+services:
+  minio:
+    url: http://minio:9000
+    credentials:
+      s3_signing:
+        environment_credentials: {}
+
+bundles:
+  healthcare:
+    service: minio
+    resource: opa-bundles/healthcare/bundle.tar.gz
+    persist: false
+    polling:
+      min_delay_seconds: 10
+      max_delay_seconds: 30
+
+decision_logs:
+  console: true
+
+status:
+  console: true
+
+labels:
+  app: healthcare-opa
+  environment: development

@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ paziente.nome }} {{ paziente.cognome }} - Healthcare System{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center space-x-4">
+            <a href="{{ url_for('web.lista_pazienti') }}" class="text-gray-500 hover:text-gray-700">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </a>
+            <div class="w-12 h-12 bg-healthcare-100 rounded-full flex items-center justify-center">
+                <span class="text-healthcare-600 font-bold text-lg">{{ paziente.nome[0] }}{{ paziente.cognome[0] }}</span>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">{{ paziente.nome }} {{ paziente.cognome }}</h1>
+                <p class="text-gray-500">{{ paziente.id }} - {{ paziente.codice_fiscale }}</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <span class="px-3 py-1 text-sm rounded-full
+                {% if paziente.stato == 'critico' %}bg-red-100 text-red-700
+                {% elif paziente.stato == 'ricoverato' %}bg-yellow-100 text-yellow-700
+                {% elif paziente.stato == 'dimesso' %}bg-gray-100 text-gray-700
+                {% else %}bg-green-100 text-green-700{% endif %}">
+                {{ paziente.stato|capitalize if paziente.stato else 'Attivo' }}
+            </span>
+
+            {% if can_edit %}
+            <a href="{{ url_for('web.modifica_paziente', patient_id=paziente.id) }}"
+               class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+                Modifica
+            </a>
+            {% endif %}
+
+            {% if can_delete %}
+            <form method="POST" action="{{ url_for('web.elimina_paziente', patient_id=paziente.id) }}"
+                  onsubmit="return confirm('Eliminare questo paziente? Verranno eliminate anche tutte le cartelle cliniche.');">
+                <button type="submit" class="px-4 py-2 border border-red-300 rounded-lg text-red-700 hover:bg-red-50">
+                    Elimina
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Info Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Anagrafica -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Dati Anagrafici</h2>
+            <dl class="space-y-3">
+                <div class="flex justify-between py-2 border-b">
+                    <dt class="text-gray-500">Nome</dt>
+                    <dd class="font-medium">{{ paziente.nome }}</dd>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <dt class="text-gray-500">Cognome</dt>
+                    <dd class="font-medium">{{ paziente.cognome }}</dd>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <dt class="text-gray-500">Codice Fiscale</dt>
+                    <dd class="font-mono text-sm">{{ paziente.codice_fiscale }}</dd>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <dt class="text-gray-500">Reparto</dt>
+                    <dd class="font-medium">{{ paziente.reparto|capitalize }}</dd>
+                </div>
+                <div class="flex justify-between py-2">
+                    <dt class="text-gray-500">Medico Curante</dt>
+                    <dd class="font-medium">{{ paziente.medico_curante or 'Non assegnato' }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <!-- Assegnazioni -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Medici Assegnati</h2>
+
+            {% if assegnazioni %}
+            <ul class="space-y-2 mb-4">
+                {% for ass in assegnazioni %}
+                <li class="flex items-center justify-between py-2 border-b last:border-0">
+                    <div>
+                        <p class="font-medium">{{ ass.nome }}</p>
+                        <p class="text-sm text-gray-500">{{ ass.role|capitalize }} - {{ ass.reparto }}</p>
+                    </div>
+                    {% if can_edit %}
+                    <form method="POST" action="{{ url_for('web.rimuovi_assegnazione_gui', patient_id=paziente.id, user_id=ass.id) }}">
+                        <button type="submit" class="text-red-500 hover:text-red-700 text-sm">Rimuovi</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-gray-500 text-sm mb-4">Nessun medico assegnato</p>
+            {% endif %}
+
+            {% if can_edit %}
+            <form method="POST" action="{{ url_for('web.assegna_paziente_gui', patient_id=paziente.id) }}" class="flex gap-2">
+                <select name="user_id" required class="flex-1 px-3 py-2 border rounded-lg text-sm">
+                    <option value="">Seleziona medico...</option>
+                    {% for u in get_all_users() if u.role == 'medico' %}
+                    <option value="{{ u.id }}">{{ u.nome }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="px-3 py-2 bg-healthcare-600 text-white rounded-lg text-sm hover:bg-healthcare-700">
+                    Assegna
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Azioni -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Azioni</h2>
+            <div class="space-y-3">
+                <a href="{{ url_for('web.lista_cartelle', patient_id=paziente.id) }}"
+                   class="flex items-center w-full px-4 py-3 bg-healthcare-50 text-healthcare-700 rounded-lg hover:bg-healthcare-100">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Vedi Cartelle ({{ cartelle|length }})
+                </a>
+
+                {% if session.user.role in ['medico', 'admin'] %}
+                <a href="{{ url_for('web.nuova_cartella') }}?patient_id={{ paziente.id }}"
+                   class="flex items-center w-full px-4 py-3 bg-green-50 text-green-700 rounded-lg hover:bg-green-100">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Nuova Cartella
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Cartelle Recenti -->
+    {% if cartelle %}
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-gray-900">Cartelle Cliniche Recenti</h2>
+            <a href="{{ url_for('web.lista_cartelle', patient_id=paziente.id) }}" class="text-healthcare-600 hover:text-healthcare-800 text-sm">
+                Vedi tutte
+            </a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diagnosi</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Data</th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                    {% for c in cartelle[:5] %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm">#{{ c.id }}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 text-xs rounded-full
+                                {% if c.record_type == 'visita' %}bg-blue-100 text-blue-800
+                                {% elif c.record_type == 'esame' %}bg-purple-100 text-purple-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ c.record_type|capitalize if c.record_type else 'Generale' }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm max-w-xs truncate">{{ c.diagnosi[:40] }}...</td>
+                        <td class="px-4 py-3 text-sm text-gray-500">{{ c.created_at.strftime('%d/%m/%Y') if c.created_at else '-' }}</td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="{{ url_for('web.dettaglio_cartella', record_id=c.id) }}" class="text-healthcare-600 hover:text-healthcare-800 text-sm">
+                                Vedi
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

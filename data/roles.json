@@ -1,0 +1,29 @@
+{
+    "roles": {
+        "medico": {
+            "description": "Medico ospedaliero",
+            "base_permissions": ["read", "write"],
+            "resource_types": ["cartella_clinica", "referto", "anagrafica"]
+        },
+        "infermiere": {
+            "description": "Infermiere di reparto",
+            "base_permissions": ["read"],
+            "resource_types": ["cartella_clinica", "referto", "anagrafica"]
+        },
+        "amministrativo": {
+            "description": "Personale amministrativo",
+            "base_permissions": ["read", "write", "list"],
+            "resource_types": ["anagrafica"]
+        },
+        "paziente": {
+            "description": "Paziente registrato",
+            "base_permissions": ["read"],
+            "resource_types": ["cartella_clinica", "referto", "anagrafica"]
+        },
+        "admin": {
+            "description": "Amministratore di sistema",
+            "base_permissions": ["read", "write", "delete", "list"],
+            "resource_types": ["utenti", "configurazione", "audit_log", "anagrafica"]
+        }
+    }
+}

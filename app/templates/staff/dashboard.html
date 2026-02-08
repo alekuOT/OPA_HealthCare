@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Healthcare System{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Dashboard</h1>
+            <p class="text-gray-500">Benvenuto, {{ current_user.nome }}</p>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Pazienti -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Pazienti</p>
+                    <p class="text-3xl font-bold text-gray-800">{{ pazienti | length }}</p>
+                </div>
+                <div class="p-3 bg-healthcare-100 rounded-full">
+                    <svg class="w-6 h-6 text-healthcare-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="mt-2 text-sm text-gray-500">
+                {% if current_user.role == 'medico' %}
+                    Pazienti assegnati
+                {% elif current_user.role == 'infermiere' %}
+                    Pazienti nel reparto
+                {% else %}
+                    Pazienti accessibili
+                {% endif %}
+            </p>
+        </div>
+
+        <!-- Ruolo -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Ruolo</p>
+                    <p class="text-3xl font-bold text-gray-800">{{ current_user.role | capitalize }}</p>
+                </div>
+                <div class="p-3 bg-green-100 rounded-full">
+                    <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="mt-2 text-sm text-gray-500">
+                {% if current_user.reparto %}
+                    Reparto: {{ current_user.reparto | capitalize }}
+                {% else %}
+                    Accesso sistema
+                {% endif %}
+            </p>
+        </div>
+
+        <!-- Specializzazioni -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Specializzazioni</p>
+                    <p class="text-3xl font-bold text-gray-800">
+                        {{ current_user.specializzazioni | length if current_user.specializzazioni else 0 }}
+                    </p>
+                </div>
+                <div class="p-3 bg-purple-100 rounded-full">
+                    <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="mt-2 text-sm text-gray-500">
+                {% if current_user.specializzazioni %}
+                    {{ current_user.specializzazioni | join(', ') }}
+                {% else %}
+                    Nessuna specializzazione
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Search Box -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">Cerca Paziente</h2>
+        <div class="relative">
+            <input type="search"
+                   name="q"
+                   placeholder="Cerca per nome, cognome o codice fiscale..."
+                   hx-get="{{ url_for('web.htmx_search') }}"
+                   hx-trigger="keyup changed delay:300ms"
+                   hx-target="#search-results"
+                   hx-indicator="#search-spinner"
+                   class="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-healthcare-500 focus:border-healthcare-500">
+            <svg class="w-5 h-5 text-gray-400 absolute left-4 top-1/2 transform -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <svg id="search-spinner" class="htmx-indicator w-5 h-5 text-healthcare-500 absolute right-4 top-1/2 transform -translate-y-1/2 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+        </div>
+        <div id="search-results" class="mt-4"></div>
+    </div>
+
+    <!-- Pazienti List -->
+    <div class="bg-white rounded-xl shadow-sm">
+        <div class="p-6 border-b border-gray-200">
+            <h2 class="text-lg font-semibold text-gray-800">
+                {% if current_user.role == 'medico' %}
+                    I Tuoi Pazienti
+                {% elif current_user.role == 'infermiere' %}
+                    Pazienti del Reparto
+                {% else %}
+                    Pazienti
+                {% endif %}
+            </h2>
+        </div>
+
+        {% if pazienti %}
+        <div class="divide-y divide-gray-200">
+            {% for paziente in pazienti %}
+            <a href="{{ url_for('web.dettaglio_paziente', patient_id=paziente.id) }}"
+               class="block p-6 hover:bg-gray-50 transition-colors">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-healthcare-100 rounded-full flex items-center justify-center">
+                            <span class="text-healthcare-600 font-semibold">
+                                {{ paziente.nome[0] }}{{ paziente.cognome[0] }}
+                            </span>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-800">
+                                {{ paziente.nome }} {{ paziente.cognome }}
+                            </p>
+                            <p class="text-sm text-gray-500">
+                                ID: {{ paziente.id }} | {{ paziente.reparto | capitalize }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="px-3 py-1 text-sm rounded-full
+                            {% if paziente.stato == 'critico' %}bg-red-100 text-red-700
+                            {% elif paziente.stato == 'attivo' %}bg-green-100 text-green-700
+                            {% else %}bg-gray-100 text-gray-700{% endif %}">
+                            {{ paziente.stato | capitalize if paziente.stato else 'Attivo' }}
+                        </span>
+                        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-12 text-center text-gray-500">
+            <svg class="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <p>Nessun paziente assegnato</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

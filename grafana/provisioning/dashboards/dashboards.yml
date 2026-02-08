@@ -1,0 +1,18 @@
+# ============================================
+# Grafana Dashboard Provisioning
+# Healthcare System Dashboards
+# ============================================
+
+apiVersion: 1
+
+providers:
+  - name: 'Healthcare Dashboards'
+    orgId: 1
+    folder: 'Healthcare'
+    folderUid: 'healthcare'
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

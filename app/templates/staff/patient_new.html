@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}Nuovo Paziente - Healthcare System{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Nuovo Paziente</h1>
+            <p class="text-gray-600">Registra un nuovo paziente nel sistema</p>
+        </div>
+        <a href="{{ url_for('web.lista_pazienti') }}" class="text-gray-500 hover:text-gray-700">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </a>
+    </div>
+
+    <!-- Form -->
+    <form method="POST" class="bg-white rounded-lg shadow p-6 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- ID -->
+            <div>
+                <label for="id" class="block text-sm font-medium text-gray-700 mb-2">
+                    ID Paziente <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="id" id="id" required
+                       placeholder="es. P006"
+                       pattern="P[0-9]{3}"
+                       title="Formato: P seguito da 3 cifre (es. P006)"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                <p class="mt-1 text-xs text-gray-500">Formato: P seguito da 3 cifre</p>
+            </div>
+
+            <!-- Codice Fiscale -->
+            <div>
+                <label for="codice_fiscale" class="block text-sm font-medium text-gray-700 mb-2">
+                    Codice Fiscale <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="codice_fiscale" id="codice_fiscale" required
+                       placeholder="RSSMRA80A01H501X"
+                       maxlength="16"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500 uppercase">
+            </div>
+
+            <!-- Nome -->
+            <div>
+                <label for="nome" class="block text-sm font-medium text-gray-700 mb-2">
+                    Nome <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="nome" id="nome" required
+                       placeholder="Mario"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+            </div>
+
+            <!-- Cognome -->
+            <div>
+                <label for="cognome" class="block text-sm font-medium text-gray-700 mb-2">
+                    Cognome <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="cognome" id="cognome" required
+                       placeholder="Rossi"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+            </div>
+
+            <!-- Reparto -->
+            <div>
+                <label for="reparto" class="block text-sm font-medium text-gray-700 mb-2">
+                    Reparto <span class="text-red-500">*</span>
+                </label>
+                <select name="reparto" id="reparto" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                    <option value="">Seleziona reparto...</option>
+                    {% for rep in reparti %}
+                    <option value="{{ rep }}">{{ rep|capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Medico Curante -->
+            <div>
+                <label for="medico_curante" class="block text-sm font-medium text-gray-700 mb-2">
+                    Medico Curante
+                </label>
+                <select name="medico_curante" id="medico_curante"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                    <option value="">Nessun medico assegnato</option>
+                    {% for medico in medici %}
+                    <option value="{{ medico.id }}">{{ medico.nome }} ({{ medico.reparto }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Stato -->
+            <div class="md:col-span-2">
+                <label for="stato" class="block text-sm font-medium text-gray-700 mb-2">
+                    Stato
+                </label>
+                <select name="stato" id="stato"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-healthcare-500 focus:border-healthcare-500">
+                    <option value="attivo" selected>Attivo</option>
+                    <option value="ricoverato">Ricoverato</option>
+                    <option value="dimesso">Dimesso</option>
+                    <option value="critico">Critico</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex justify-end space-x-3 pt-4 border-t">
+            <a href="{{ url_for('web.lista_pazienti') }}"
+               class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+                Annulla
+            </a>
+            <button type="submit"
+                    class="px-4 py-2 bg-healthcare-600 text-white rounded-lg hover:bg-healthcare-700">
+                Crea Paziente
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
