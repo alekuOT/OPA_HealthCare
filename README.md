@@ -49,7 +49,7 @@ Sistema **enterprise** di controllo accessi per applicazioni sanitarie basato su
         │                    │  :9000/:9001    │
         │                    └─────────────────┘
         │
-   ┌────┴────┐    ┌─────────┐    ┌───────────────┐
+   ┌────┴─────┐    ┌─────────┐    ┌───────────────┐
    │PostgreSQL│    │  Redis  │    │ External Data │
    │  :5432   │    │  :6379  │    │    :5001      │
    └──────────┘    └─────────┘    └───────────────┘
